@@ -25,7 +25,9 @@ from .const import (
     FAN_SPEED_STEP_PERCENT,
     MANUFACTURER,
     MAX_FAN_SPEED_PERCENT,
+    MAX_TEMP_SETPOINT,
     MIN_FAN_SPEED_PERCENT,
+    MIN_TEMP_SETPOINT,
     MODEL,
 )
 from .coordinator import DaphneHRVCoordinator, DaphneHRVData
@@ -56,8 +58,8 @@ NUMBERS: tuple[DaphneNumberDescription, ...] = (
         translation_key="temp_setpoint",
         device_class=NumberDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        native_min_value=10,
-        native_max_value=30,
+        native_min_value=MIN_TEMP_SETPOINT,
+        native_max_value=MAX_TEMP_SETPOINT,
         native_step=1,
         mode=NumberMode.BOX,
         value_fn=lambda d: d.get(DATA_TEMP_SETPOINT),

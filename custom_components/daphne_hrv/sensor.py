@@ -25,14 +25,17 @@ from . import DaphneHRVConfigEntry
 from .const import (
     DATA_BYPASS_POSITION,
     DATA_ERROR_WORD,
+    DATA_ERROR_WORD_2,
     DATA_EXHAUST_TEMP,
     DATA_EXTRACT_TEMP,
     DATA_FILTER_CONDITION,
     DATA_FILTER_HOURS,
     DATA_FILTER_HOURS_LIMIT,
     DATA_FILTER_WEAR,
+    DATA_FRESH_AIR_TEMP,
     DATA_HEATER_OUTPUT,
     DATA_OUTDOOR_TEMP,
+    DATA_PREHEATER_OUTPUT,
     DATA_ROOM_TEMP,
     DATA_SENSOR_STATUS,
     DATA_STATUS_WORD,
@@ -72,6 +75,17 @@ SENSORS: tuple[DaphneSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
         value_fn=_native_value(DATA_OUTDOOR_TEMP),
+    ),
+    # Fresh air after the heat exchanger, before the post-heater (TempEXT2).
+    # Up to 0.4.2 the `exhaust_temp` entity showed this register.
+    DaphneSensorDescription(
+        key="fresh_air_temp",
+        translation_key="fresh_air_temp",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=_native_value(DATA_FRESH_AIR_TEMP),
     ),
     DaphneSensorDescription(
         key="exhaust_temp",
@@ -129,6 +143,13 @@ SENSORS: tuple[DaphneSensorDescription, ...] = (
         value_fn=_native_value(DATA_BYPASS_POSITION),
     ),
     DaphneSensorDescription(
+        key="preheater_output",
+        translation_key="preheater_output",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        value_fn=_native_value(DATA_PREHEATER_OUTPUT),
+    ),
+    DaphneSensorDescription(
         key="heater_output",
         translation_key="heater_output",
         state_class=SensorStateClass.MEASUREMENT,
@@ -179,6 +200,12 @@ SENSORS: tuple[DaphneSensorDescription, ...] = (
         translation_key="error_word",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_native_value(DATA_ERROR_WORD),
+    ),
+    DaphneSensorDescription(
+        key="error_word_2",
+        translation_key="error_word_2",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_native_value(DATA_ERROR_WORD_2),
     ),
     DaphneSensorDescription(
         key="sensor_status",

@@ -16,70 +16,74 @@ DEFAULT_SCAN_INTERVAL: Final = 30  # seconds
 CONF_SLAVE: Final = "slave"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Modbus register map (raw 0-based addresses, as used by HA's modbus integration
-# and pymodbus). PDF/manual addresses are 1-based PLC addresses; we use the
-# raw form documented by the TapHome integration template, which has been
-# empirically validated against a real Daphne unit.
+# Modbus register map — wire (0-based) addresses, as pymodbus takes them.
+#
+# Source: 2VV "MODBUS_AHU_AC_V5_FW132_133.xlsx". That document is 1-based, so
+# wire address = document address − 1 in every block (checked on a live unit:
+# Language reads at 20999, the IP address at 16007-16010). Each register below
+# names its document address and label.
+#
+# The document covers two products: STATUS_AHU (doc 15000+) is the ventilation
+# unit, STATUS_AC (doc 18000+) the air-curtain view of the same controller. A
+# Daphne is an AHU, so every input register is taken from the AHU block; the
+# 18k block is no longer read. (Up to 0.4.2 several entities read 18k registers
+# under AHU names: "heater output" was TempOutsideBMS, "filter wear" a dummy
+# register, "error word" a reserved one, "sensor status" the digital inputs.)
+#
+# The document gives no data types or scaling. Measured on a live unit:
+# temperatures are int16 in 0.1 °C, the setpoint is whole °C, percentages are
+# plain 0-100, the fan demand is 0-1000 ‰.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Input registers (function code 0x04, read-only)
-REG_STATUS_WORD: Final = 15007  # STATUS_AHU Status_DO; bit 2 = run indication
-# Exhaust air (leaving the house, after the heat exchanger). Lives in the 15k
-# STATUS_AHU block, NOT alongside the other temperatures in 18k — the 18k block
-# is a re-ordered subset of 15k and simply has no exhaust entry (18009 reads a
-# constant 0 while REG_SENSOR_STATUS reports the exhaust sensor healthy).
-#
-# INFERRED, NOT YET VERIFIED against the controller display. Basis, measured on
-# a live unit at outdoor 30.8 / supply 29.0 / extract 27.4 °C:
-#   - 15017 = 28.1 °C is the only unclaimed temperature adjacent to the three
-#     confirmed ones (15016 outdoor, 15018 supply, 15021 extract).
-#   - Heat balance: the supply stream drops 1.8 K across the exchanger, so the
-#     extract stream should gain ~the same, 27.4 → ~29.2. 28.1 sits in that band.
-#   - With REG_HEATER_OUTPUT at 0 a post-exchanger supply probe would have to
-#     read exactly supply (29.0); 15017 does not, so it is a separate air stream.
-#   - 15022 = 30.4 °C was rejected: exhaust cannot exceed the 30.8 °C intake it
-#     is warming.
-# To confirm, compare this sensor against the exhaust temperature shown on the
-# AirGENIO panel and update this comment to "verified".
-REG_EXHAUST_TEMP: Final = 15017  # int16, ÷10 → °C (exhaust going outside)
-REG_BYPASS_POSITION: Final = 15040  # uint16, 0-100 % (STATUS_AHU)
-REG_ERROR_WORD: Final = 18001  # bitmask: any non-zero = error
-REG_SENSOR_STATUS: Final = 18003  # bitmask: bit per sensor OK/ERROR
-# 18005 is NOT a temperature: it mirrors the airflow/fan value (0-1000 ‰), so
-# reading it as a ÷10 temperature renders as the current fan speed. Verified on
-# a live unit: 18005 == 200 while REG_FAN_SPEED (H:21001) == 200 ‰.
-REG_OUTDOOR_TEMP: Final = 18006  # int16, ÷10 → °C
-REG_SUPPLY_TEMP: Final = 18007  # int16, ÷10 → °C (supply into house)
-REG_EXTRACT_TEMP: Final = 18008  # int16, ÷10 → °C (extract from rooms)
-REG_WATER_RETURN_TEMP: Final = 18010  # int16, ÷10 → °C (only if water heater)
-REG_ROOM_TEMP: Final = 18011  # int16, ÷10 → °C (only if CT-ROOM sensor)
-REG_HEATER_OUTPUT: Final = 18013  # uint16, 0-100 %
-REG_FILTER_CONDITION: Final = 18015  # uint16, 0-100 %
-REG_FILTER_WEAR: Final = 18016  # uint16, 0-100 %
+# Input registers (function code 0x04, read-only), STATUS_AHU block
+REG_ERROR_WORD: Final = 15001  # doc 15002 "Software error1" (bitmask)
+REG_ERROR_WORD_2: Final = 15002  # doc 15003 "Software error2" (bitmask)
+REG_SENSOR_STATUS: Final = 15003  # doc 15004 "Sensor status1" (bit set = sensor error)
+REG_SENSOR_STATUS_2: Final = 15004  # doc 15005 "Sensor status2"
+REG_STATUS_WORD: Final = 15007  # doc 15008 "Output Status1" (digital outputs)
+REG_OUTDOOR_TEMP: Final = 15016  # doc 15017 TempEXT1 — outdoor air entering the unit
+# TempEXT2 is the fresh air AFTER the heat exchanger and BEFORE the post-heater.
+# Up to 0.4.2 this register was exposed as "exhaust". Measured with the unit
+# running at outdoor −0.3 °C: EXT2 17.8, supply (EXT3) settling on the 24 °C
+# setpoint with the post-heater at 8-10 %, extract (INT1) 21.5, INT2 3.0 — the
+# fresh stream gains 18.1 K (EXT1→EXT2), the extract stream loses 18.5 K
+# (INT1→INT2).
+REG_FRESH_AIR_TEMP: Final = 15017  # doc 15018 TempEXT2
+REG_SUPPLY_TEMP: Final = 15018  # doc 15019 TempEXT3 — supply into the house
+REG_EXTRACT_TEMP: Final = 15021  # doc 15022 TempINT1 — extract from the rooms
+# The document only calls this "TempINT2"; exhaust is inferred from the heat
+# balance above, not yet compared with the AirGENIO panel.
+REG_EXHAUST_TEMP: Final = 15022  # doc 15023 TempINT2 — exhaust leaving the house
+REG_WATER_RETURN_TEMP: Final = 15024  # doc 15025 TempWOut (module B, water heater only)
+REG_ROOM_TEMP: Final = 15025  # doc 15026 TempRoom (reads −43.9 when no CT-ROOM is fitted)
+REG_PREHEATER_OUTPUT: Final = 15035  # doc 15036 PowerPreheater1, 0-100 %
+REG_HEATER_OUTPUT: Final = 15037  # doc 15038 PowerPostheater1, 0-100 %
+REG_BYPASS_POSITION: Final = 15040  # doc 15041 BypassPossition, 0-100 %
+REG_FILTER_CONDITION: Final = 15043  # doc 15044 InletFilterPercent, 0-100 %
+REG_FILTER_WEAR: Final = 15044  # doc 15045 OutletFilterPercent, 0-100 %
 
 # Holding registers (function code 0x03 read / 0x06 write)
-REG_POWER: Final = 21000  # bool: 0=off, 1=on
-REG_FAN_SPEED: Final = 21001  # uint16: 0-1000 ‰ (we expose as 0-100 %)
-REG_TEMP_SETPOINT: Final = 21002  # int16: °C
-REG_NIGHT_MODE: Final = 21009  # bool: 0=day, 1=night
-REG_TEMP_SENSOR_SELECTION: Final = 25008  # 0=supply, 1=extract, 2=room, 3=thermostat, 4=room BMS
-REG_FILTER_HOURS: Final = 25018  # uint16: hours
-REG_FILTER_HOURS_LIMIT: Final = 25019  # uint16: hours
+REG_POWER: Final = 21000  # doc 21001 SwitchON: 0=off, 1=on
+REG_FAN_SPEED: Final = 21001  # doc 21002 AirFlowManual: ‰ in MANUAL mode (we expose %)
+REG_TEMP_SETPOINT: Final = 21002  # doc 21003 Temperature: whole °C
+# The unit's "Nobody" (unoccupied) mode, not a night mode. The entity key stays
+# `night_mode` so existing entity IDs survive.
+REG_NOBODY_MODE: Final = 21009  # doc 21010 NoBodyMode: 0=off, 1=on
+REG_TEMP_SENSOR_SELECTION: Final = 25008  # doc 25009: 0=supply, 1=extract, 2=room
+REG_FILTER_HOURS: Final = 25018  # doc 25019 FilterWoringHours
+REG_FILTER_HOURS_LIMIT: Final = 25019  # doc 25020 FilterMaxHours
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Bulk read configuration. The coordinator reads two contiguous register
-# blocks per cycle to minimise TCP round-trips:
-#   - Input 15k:    15007..15040 (34 regs)
-#   - Input 18k:    18000..18016 (17 regs)
+# Bulk read configuration — three contiguous blocks per cycle:
+#   - Input 15k:    15001..15044 (44 regs)
 #   - Holding 21k:  21000..21009 (10 regs)
 #   - Holding 25k:  25008..25019 (12 regs)
+# A read that STARTS below a block's first register (14999, 20999, 24999) is
+# answered with exception 2, so never widen a block downwards past those.
 # ─────────────────────────────────────────────────────────────────────────────
 
-INPUT_BLOCK_15K_START: Final = 15007
-INPUT_BLOCK_15K_COUNT: Final = 34
-
-INPUT_BLOCK_18K_START: Final = 18000
-INPUT_BLOCK_18K_COUNT: Final = 17
+INPUT_BLOCK_15K_START: Final = 15001
+INPUT_BLOCK_15K_COUNT: Final = 44
 
 HOLDING_BLOCK_21K_START: Final = 21000
 HOLDING_BLOCK_21K_COUNT: Final = 10
@@ -88,49 +92,56 @@ HOLDING_BLOCK_25K_START: Final = 25008
 HOLDING_BLOCK_25K_COUNT: Final = 12
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Status-word bit definitions. Running is AirGENIO STATUS_AHU Status_DO bit 2,
-# empirically verified against a real unit. Additional bits below come from the
-# AirGENIO/TapHome status labels; raw word sensors stay exposed for validation.
+# "Output Status1" (doc 15008) bits. Bit 2 is verified on a live unit (the word
+# reads 7 = both flaps open + run while running, 0 when off). The other names
+# are the document's AHU labels.
 # ─────────────────────────────────────────────────────────────────────────────
 
-STATUS_BIT_RUNNING: Final = 1 << 2  # 0x0004 — verified
-STATUS_BIT_ERROR_INDICATION: Final = 1 << 3  # 0x0008 — Status_DO_4_Error
-STATUS_BIT_EXCHANGER_HEATING: Final = 1 << 4  # 0x0010 — Status_DO_5_Heat_cool
-STATUS_BIT_WATER_PUMP: Final = 1 << 5  # 0x0020 — Status_DO_6_Water_pump
+STATUS_BIT_RUNNING: Final = 1 << 2  # Status_DO_3_Run_indication — verified
+STATUS_BIT_WATER_PUMP: Final = 1 << 3  # Status_DO_4_Water_pump (module A)
+STATUS_BIT_EXCHANGER_HEATING: Final = 1 << 4  # Status_DO_5_Heat_cool
+STATUS_BIT_ERROR_INDICATION: Final = 1 << 5  # Status_DO_6_Error (module B)
 
-SENSOR_STATUS_BIT_OUTDOOR: Final = 1 << 0
-SENSOR_STATUS_BIT_EXHAUST: Final = 1 << 1
-SENSOR_STATUS_BIT_SUPPLY: Final = 1 << 2
-SENSOR_STATUS_BIT_WATER_RETURN: Final = 1 << 3
-SENSOR_STATUS_BIT_ROOM: Final = 1 << 4
-SENSOR_STATUS_BIT_BMS: Final = 1 << 5
+# "Sensor status1" (doc 15004) bits; set = sensor error.
+SENSOR_STATUS_BIT_OUTDOOR: Final = 1 << 0  # TempEXT1St
+SENSOR_STATUS_BIT_FRESH_AIR: Final = 1 << 1  # TempEXT2St
+SENSOR_STATUS_BIT_SUPPLY: Final = 1 << 2  # TempEXT3St
+SENSOR_STATUS_BIT_EXTRACT: Final = 1 << 5  # TempINT1St
+SENSOR_STATUS_BIT_EXHAUST: Final = 1 << 6  # TempINT2St
+SENSOR_STATUS_BIT_WATER_RETURN: Final = 1 << 8  # TempWOutSt (module B)
+SENSOR_STATUS_BIT_ROOM: Final = 1 << 9  # TempRoomSt
+# "Sensor status2" (doc 15005) bits.
+SENSOR_STATUS_2_BIT_BMS: Final = 1 << 2  # OutsideTempSensorBmsSt
 
+# The document allows 0-2 only. 0.4.2 also offered 3 ("thermostat") and
+# 4 ("room BMS") from the TapHome template; they are out of the documented
+# range for an AHU, so they are no longer written.
 TEMP_SENSOR_SELECTION_SUPPLY: Final = 0
 TEMP_SENSOR_SELECTION_EXTRACT: Final = 1
 TEMP_SENSOR_SELECTION_ROOM: Final = 2
-TEMP_SENSOR_SELECTION_THERMOSTAT: Final = 3
-TEMP_SENSOR_SELECTION_ROOM_BMS: Final = 4
 
 TEMP_SENSOR_SELECTION_OPTIONS: Final[dict[int, str]] = {
     TEMP_SENSOR_SELECTION_SUPPLY: "supply_duct",
     TEMP_SENSOR_SELECTION_EXTRACT: "extract_duct",
     TEMP_SENSOR_SELECTION_ROOM: "room",
-    TEMP_SENSOR_SELECTION_THERMOSTAT: "thermostat",
-    TEMP_SENSOR_SELECTION_ROOM_BMS: "room_bms",
 }
 
 # Coordinator data keys (kept in one place to avoid typos across platforms).
 DATA_STATUS_WORD: Final = "status_word"
 DATA_ERROR_WORD: Final = "error_word"
+DATA_ERROR_WORD_2: Final = "error_word_2"
 DATA_SENSOR_STATUS: Final = "sensor_status"
+DATA_SENSOR_STATUS_2: Final = "sensor_status_2"
 DATA_BYPASS_POSITION: Final = "bypass_position"
 DATA_OUTDOOR_TEMP: Final = "outdoor_temp"
 DATA_EXHAUST_TEMP: Final = "exhaust_temp"
+DATA_FRESH_AIR_TEMP: Final = "fresh_air_temp"
 DATA_SUPPLY_TEMP: Final = "supply_temp"
 DATA_EXTRACT_TEMP: Final = "extract_temp"
 DATA_WATER_RETURN_TEMP: Final = "water_return_temp"
 DATA_ROOM_TEMP: Final = "room_temp"
 DATA_HEATER_OUTPUT: Final = "heater_output"
+DATA_PREHEATER_OUTPUT: Final = "preheater_output"
 DATA_FILTER_CONDITION: Final = "filter_condition"
 DATA_FILTER_WEAR: Final = "filter_wear"
 DATA_POWER: Final = "power"
@@ -140,6 +151,12 @@ DATA_NIGHT_MODE: Final = "night_mode"
 DATA_TEMP_SENSOR_SELECTION: Final = "temp_sensor_selection"
 DATA_FILTER_HOURS: Final = "filter_hours"
 DATA_FILTER_HOURS_LIMIT: Final = "filter_hours_limit"
+
+# doc 21003 / 25009: 15 °C is the lower limit for every control sensor. The upper
+# limit is 45 (supply duct) or 30 (extract, room); 30 is also this unit's own
+# SupplyDuctTempMax (doc 20034), so 30 is kept for all three.
+MIN_TEMP_SETPOINT: Final = 15
+MAX_TEMP_SETPOINT: Final = 30
 
 MIN_FAN_SPEED_PERCENT: Final = 20
 MAX_FAN_SPEED_PERCENT: Final = 100

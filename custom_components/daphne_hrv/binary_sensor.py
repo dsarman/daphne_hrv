@@ -19,13 +19,17 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import DaphneHRVConfigEntry
 from .const import (
     DATA_ERROR_WORD,
+    DATA_ERROR_WORD_2,
     DATA_SENSOR_STATUS,
+    DATA_SENSOR_STATUS_2,
     DATA_STATUS_WORD,
     DOMAIN,
     MANUFACTURER,
     MODEL,
-    SENSOR_STATUS_BIT_BMS,
+    SENSOR_STATUS_2_BIT_BMS,
     SENSOR_STATUS_BIT_EXHAUST,
+    SENSOR_STATUS_BIT_EXTRACT,
+    SENSOR_STATUS_BIT_FRESH_AIR,
     SENSOR_STATUS_BIT_OUTDOOR,
     SENSOR_STATUS_BIT_ROOM,
     SENSOR_STATUS_BIT_SUPPLY,
@@ -61,12 +65,14 @@ def _status_bit_problem(key: str, bit: int) -> Callable[[DaphneHRVData], bool]:
     return _status_bit_is_set(key, bit)
 
 
-def _nonzero_value(key: str) -> Callable[[DaphneHRVData], bool]:
-    """Return a predicate that is true when an integer value is non-zero."""
+def _any_nonzero_value(*keys: str) -> Callable[[DaphneHRVData], bool]:
+    """Return a predicate that is true when any of the integer values is non-zero."""
 
     def _read(data: DaphneHRVData) -> bool:
-        value = data.get(key)
-        return isinstance(value, int) and value != 0
+        return any(
+            isinstance(value, int) and value != 0
+            for value in (data.get(key) for key in keys)
+        )
 
     return _read
 
@@ -83,7 +89,10 @@ BINARY_SENSORS: tuple[DaphneBinarySensorDescription, ...] = (
         translation_key="error",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        is_on_fn=_nonzero_value(DATA_ERROR_WORD),
+        # Software error1 + error2. Both words also carry warnings (filter
+        # warning, DX defrost, filter info), so this is "the unit reports
+        # something", not strictly a fault.
+        is_on_fn=_any_nonzero_value(DATA_ERROR_WORD, DATA_ERROR_WORD_2),
     ),
     DaphneBinarySensorDescription(
         key="error_indication",
@@ -126,6 +135,20 @@ BINARY_SENSORS: tuple[DaphneBinarySensorDescription, ...] = (
         is_on_fn=_status_bit_problem(DATA_SENSOR_STATUS, SENSOR_STATUS_BIT_SUPPLY),
     ),
     DaphneBinarySensorDescription(
+        key="fresh_air_sensor_problem",
+        translation_key="fresh_air_sensor_problem",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=_status_bit_problem(DATA_SENSOR_STATUS, SENSOR_STATUS_BIT_FRESH_AIR),
+    ),
+    DaphneBinarySensorDescription(
+        key="extract_sensor_problem",
+        translation_key="extract_sensor_problem",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=_status_bit_problem(DATA_SENSOR_STATUS, SENSOR_STATUS_BIT_EXTRACT),
+    ),
+    DaphneBinarySensorDescription(
         key="water_return_sensor_problem",
         translation_key="water_return_sensor_problem",
         device_class=BinarySensorDeviceClass.PROBLEM,
@@ -146,7 +169,7 @@ BINARY_SENSORS: tuple[DaphneBinarySensorDescription, ...] = (
         translation_key="bms_sensor_problem",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
-        is_on_fn=_status_bit_problem(DATA_SENSOR_STATUS, SENSOR_STATUS_BIT_BMS),
+        is_on_fn=_status_bit_problem(DATA_SENSOR_STATUS_2, SENSOR_STATUS_2_BIT_BMS),
     ),
 )
 

@@ -33,28 +33,33 @@
       "supply_sensor_problem": { "name": "Supply air temperature sensor problem" },
       "water_return_sensor_problem": { "name": "Water return temperature sensor problem" },
       "room_sensor_problem": { "name": "Room temperature sensor problem" },
-      "bms_sensor_problem": { "name": "BMS temperature sensor problem" }
+      "bms_sensor_problem": { "name": "BMS temperature sensor problem" },
+      "fresh_air_sensor_problem": { "name": "Fresh air temperature sensor problem" },
+      "extract_sensor_problem": { "name": "Extract air temperature sensor problem" }
     },
     "sensor": {
       "outdoor_temp": { "name": "Outside air temperature" },
+      "fresh_air_temp": { "name": "Fresh air temperature after exchanger" },
       "exhaust_temp": { "name": "Outgoing air temperature" },
       "supply_temp": { "name": "Supply air temperature" },
       "extract_temp": { "name": "Extract air temperature" },
       "water_return_temp": { "name": "Water return temperature" },
       "room_temp": { "name": "Room temperature" },
       "bypass_position": { "name": "Bypass position" },
-      "heater_output": { "name": "Heater output" },
-      "filter_condition": { "name": "Filter condition" },
-      "filter_wear": { "name": "Filter wear" },
+      "preheater_output": { "name": "Pre-heater output" },
+      "heater_output": { "name": "Post-heater output" },
+      "filter_condition": { "name": "Inlet filter" },
+      "filter_wear": { "name": "Outlet filter" },
       "filter_hours": { "name": "Filter hours" },
       "filter_hours_limit": { "name": "Filter hours limit" },
       "status_word": { "name": "Status word (raw)" },
-      "error_word": { "name": "Error word (raw)" },
+      "error_word": { "name": "Error word 1 (raw)" },
+      "error_word_2": { "name": "Error word 2 (raw)" },
       "sensor_status": { "name": "Sensor status (raw)" }
     },
     "switch": {
       "power": { "name": "Power" },
-      "night_mode": { "name": "Night mode" }
+      "night_mode": { "name": "Unoccupied mode" }
     },
     "number": {
       "fan_speed": { "name": "Fan speed" },
@@ -66,9 +71,7 @@
         "state": {
           "supply_duct": "Supply duct",
           "extract_duct": "Extract duct",
-          "room": "Room",
-          "thermostat": "Thermostat",
-          "room_bms": "Room BMS"
+          "room": "Room"
         }
       }
     }

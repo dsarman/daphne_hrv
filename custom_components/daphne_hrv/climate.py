@@ -29,7 +29,9 @@ from .const import (
     FAN_SPEED_STEP_PERCENT,
     MANUFACTURER,
     MAX_FAN_SPEED_PERCENT,
+    MAX_TEMP_SETPOINT,
     MIN_FAN_SPEED_PERCENT,
+    MIN_TEMP_SETPOINT,
     MODEL,
     TEMP_SENSOR_SELECTION_EXTRACT,
     TEMP_SENSOR_SELECTION_ROOM,
@@ -84,8 +86,8 @@ class DaphneClimate(ClimateEntity):
     _attr_temperature_unit: str = UnitOfTemperature.CELSIUS
     _attr_precision: float = PRECISION_WHOLE
     _attr_target_temperature_step: float | None = 1.0
-    _attr_min_temp: float = 10.0
-    _attr_max_temp: float = 30.0
+    _attr_min_temp: float = float(MIN_TEMP_SETPOINT)
+    _attr_max_temp: float = float(MAX_TEMP_SETPOINT)
     _attr_fan_modes: list[str] | None = list(FAN_PERCENT_BY_MODE)
     _attr_hvac_modes: list[HVACMode] = [HVACMode.OFF, HVACMode.AUTO]
     _attr_supported_features: ClimateEntityFeature = (
